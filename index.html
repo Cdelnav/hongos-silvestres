@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#173d2b">
+<title>Hongos Silvestres</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--green:#173d2b;--mint:#e8f1e8;--bg:#f5f7f3;--ink:#203027}
+*{box-sizing:border-box}body{margin:0;font:16px system-ui, sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--green);color:white;padding:20px 16px 16px}header h1{margin:0;font-size:22px}header p{margin:5px 0 0;color:#d8e9d7;font-size:13px}
+nav{display:flex;gap:8px;padding:10px;background:white;position:sticky;top:0;z-index:500;box-shadow:0 2px 8px #0001}
+button,.tab{border:0;border-radius:12px;padding:11px 13px;font:inherit;cursor:pointer}
+.tab{background:#edf1ec;color:#264333;flex:1;font-size:14px}.tab.active, .primary{background:var(--green);color:white}
+main{max-width:760px;margin:auto;padding:14px}.panel{display:none}.panel.active{display:block}
+.card{background:white;border-radius:16px;padding:15px;margin:0 0 13px;box-shadow:0 2px 10px #1020100c}
+h2{font-size:19px;margin:0 0 12px}label{display:block;font-size:14px;font-weight:600;margin:12px 0 5px}
+input,textarea,select{width:100%;padding:12px;border:1px solid #ccd6cc;border-radius:10px;background:white;font:inherit}
+textarea{min-height:76px} .primary{width:100%;margin-top:13px;font-weight:650}
+.secondary{background:var(--mint);color:var(--green);font-weight:600}
+.row{display:flex;gap:8px}.row>*{flex:1}.muted{color:#66736a;font-size:13px}
+#map{height:360px;border-radius:14px;overflow:hidden}
+.entry{display:flex;gap:12px;border-top:1px solid #edf0ec;padding:12px 0}.entry img{width:88px;height:88px;object-fit:cover;border-radius:10px}.entry h3{margin:0 0 4px;font-size:16px}.entry p{margin:3px 0;font-size:13px;color:#657168}
+.pill{display:inline-block;background:#e8f1e8;color:#28523a;border-radius:20px;padding:3px 8px;font-size:11px}
+.notice{background:#fff5dc;padding:11px;border-radius:10px;font-size:13px;line-height:1.4}
+.empty{text-align:center;color:#69766d;padding:25px 8px}
+footer{text-align:center;color:#778078;font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header><h1>🍄 Hongos Silvestres</h1><p>Registra, fotografía y localiza tus hallazgos</p></header>
+<nav>
+<button class="tab active" data-tab="home">Inicio</button>
+<button class="tab" data-tab="new">Registrar</button>
+<button class="tab" data-tab="mapview">Mapa</button>
+</nav>
+<main>
+<section id="home" class="panel active">
+ <div class="card"><h2>Mis avistamientos</h2><div id="summary" class="muted">Todavía no tienes registros.</div></div>
+ <div class="card"><h2>Últimos registros</h2><div id="entries"><div class="empty">Aún no has registrado hongos.<br>Usa «Registrar» para comenzar.</div></div></div>
+ <div class="notice">Esta primera versión guarda los datos en este dispositivo. Todavía no comparte registros con otros usuarios ni realiza identificación automática por IA.</div>
+</section>
+<section id="new" class="panel">
+ <div class="card">
+  <h2>Nuevo avistamiento</h2>
+  <label for="photo">Fotografía del hongo</label><input id="photo" type="file" accept="image/*" capture="environment">
+  <div id="preview"></div>
+  <label for="name">Nombre (si lo conoces)</label><input id="name" placeholder="Ej. Digüeñe, callampa...">
+  <label for="description">Descripción y características</label><textarea id="description" placeholder="Color, tamaño, dónde crecía, árboles cercanos..."></textarea>
+  <div class="row">
+   <div><label for="date">Fecha</label><input id="date" type="date"></div>
+   <div><label for="privacy">Visibilidad</label><select id="privacy"><option value="Privado">Privado</option><option value="Público">Público (en esta versión, solo etiqueta)</option></select></div>
+  </div>
+  <label>Ubicación</label>
+  <button class="secondary" id="gps" type="button">📍 Obtener mi ubicación GPS</button>
+  <div class="row">
+   <div><label for="lat">Latitud</label><input id="lat" inputmode="decimal" placeholder="-33.0000"></div>
+   <div><label for="lon">Longitud</label><input id="lon" inputmode="decimal" placeholder="-71.0000"></div>
+  </div>
+  <p id="gpsstatus" class="muted">Puedes obtener el GPS o introducir las coordenadas manualmente.</p>
+  <button class="primary" id="save">Guardar avistamiento</button>
+ </div>
+ <div class="notice">⚠️ La fotografía no permite confirmar si un hongo es comestible. No consumas hongos basándote en esta aplicación.</div>
+</section>
+<section id="mapview" class="panel">
+ <div class="card"><h2>Mapa de mis registros</h2><p class="muted">Los marcadores corresponden a los registros guardados en este teléfono.</p><div id="map"></div></div>
+</section>
+</main>
+<footer>Hongos Silvestres · Prototipo inicial 1.0</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const DB='hongos_silvestres_v1';
+let records=[], photoData='', map, mapReady=false;
+const $=id=>document.getElementById(id);
+function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('records',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+async function allRecords(){const db=await openDB();return new Promise((res,rej)=>{const r=db.transaction('records').objectStore('records').getAll();r.onsuccess=()=>res(r.result.sort((a,b)=>b.created-a.created));r.onerror=()=>rej(r.error)})}
+async function putRecord(item){const db=await openDB();return new Promise((res,rej)=>{const r=db.transaction('records','readwrite').objectStore('records').put(item);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
+async function refresh(){records=await allRecords();$('summary').textContent=`Tienes ${records.length} avistamiento(s) guardado(s) en este dispositivo.`;const box=$('entries');box.innerHTML='';if(!records.length){box.innerHTML='<div class="empty">Aún no has registrado hongos.</div>';return}records.forEach(x=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`${x.photo?`<img src="${x.photo}">`:'<div style="width:88px;height:88px;background:#e8f1e8;border-radius:10px;display:grid;place-items:center;font-size:30px">🍄</div>'}<div style="min-width:0"><h3>${esc(x.name||'Hongo sin identificar')}</h3><p>${esc(x.date)} · ${esc(x.privacy)}</p><p>${esc(x.description||'Sin descripción')}</p><p>${x.lat&&x.lon?`${x.lat}, ${x.lon}`:'Sin coordenadas'}</p><button class="secondary share" data-id="${x.id}">Compartir ubicación</button></div>`;box.appendChild(d)});document.querySelectorAll('.share').forEach(b=>b.onclick=()=>shareRecord(b.dataset.id));if(mapReady)drawMarkers()}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('date').value=new Date().toISOString().slice(0,10);
+$('photo').onchange=e=>{const f=e.target.files[0];if(!f)return;const reader=new FileReader();reader.onload=()=>{photoData=reader.result;$('preview').innerHTML=`<img src="${photoData}" style="max-width:100%;max-height:220px;border-radius:12px;margin-top:8px">`};reader.readAsDataURL(f)};
+$('gps').onclick=()=>{if(!navigator.geolocation){$('gpsstatus').textContent='Este navegador no permite geolocalización.';return}$('gpsstatus').textContent='Obteniendo ubicación…';navigator.geolocation.getCurrentPosition(p=>{$('lat').value=p.coords.latitude.toFixed(6);$('lon').value=p.coords.longitude.toFixed(6);$('gpsstatus').textContent='Ubicación obtenida. Precisión aproximada: '+Math.round(p.coords.accuracy)+' m.'},e=>{$('gpsstatus').textContent='No se pudo obtener GPS: '+e.message+'. Revisa los permisos de ubicación.'},{enableHighAccuracy:true,timeout:15000})};
+$('save').onclick=async()=>{const lat=$('lat').value.trim(),lon=$('lon').value.trim();if(!photoData){alert('Agrega una fotografía antes de guardar.');return}if((lat&&!lon)||(!lat&&lon)){alert('Completa ambas coordenadas o deja ambas vacías.');return}const item={id:crypto.randomUUID(),name:$('name').value.trim(),description:$('description').value.trim(),date:$('date').value,privacy:$('privacy').value,lat,lon,photo:photoData,created:Date.now()};try{await putRecord(item);photoData='';$('photo').value='';$('preview').innerHTML='';$('name').value='';$('description').value='';$('lat').value='';$('lon').value='';$('gpsstatus').textContent='Registro guardado en este teléfono.';await refresh();showTab('home');alert('Avistamiento guardado.')}catch(e){alert('No se pudo guardar. Puede que el almacenamiento esté lleno.')}};
+async function shareRecord(id){const x=records.find(r=>r.id===id);if(!x)return;const text=`Avistamiento de hongo: ${x.name||'Sin identificar'}\nFecha: ${x.date}\n${x.lat&&x.lon?`Ubicación: https://www.openstreetmap.org/?mlat=${x.lat}&mlon=${x.lon}#map=16/${x.lat}/${x.lon}`:'Sin ubicación GPS'}\n${x.description||''}`;if(navigator.share){try{await navigator.share({title:'Avistamiento de hongo',text})}catch(e){}}else{await navigator.clipboard.writeText(text);alert('Datos copiados para compartir.')}}
+function showTab(id){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='mapview')initMap()}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+function initMap(){if(mapReady){setTimeout(()=>map.invalidateSize(),100);drawMarkers();return}if(!window.L){$('map').innerHTML='No se pudo cargar el mapa. Comprueba tu conexión a Internet.';return}map=L.map('map').setView([-33.45,-70.66],5);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);mapReady=true;drawMarkers()}
+function drawMarkers(){if(!mapReady)return;map.eachLayer(l=>{if(l instanceof L.Marker)map.removeLayer(l)});const valid=records.filter(x=>x.lat&&x.lon&&Number.isFinite(+x.lat)&&Number.isFinite(+x.lon));valid.forEach(x=>L.marker([+x.lat,+x.lon]).addTo(map).bindPopup(`<b>${esc(x.name||'Hongo sin identificar')}</b><br>${esc(x.date)}<br>${esc(x.privacy)}`));if(valid.length)map.fitBounds(valid.map(x=>[+x.lat,+x.lon]),{padding:[25,25],maxZoom:13})}
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+refresh();
+</script>
+</body></html>
