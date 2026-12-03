@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="es">
 <head>
@@ -50,6 +49,13 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 <section id="home" class="panel active">
 <div class="card"><h2>Mis avistamientos</h2><div id="summary" class="muted">Todavía no tienes registros.</div></div>
 <div class="card"><h2>Últimos registros</h2><div id="entries"><div class="empty">Aún no has registrado hongos.<br>Usa «Registrar» para comenzar.</div></div></div>
+<div class="card"><h2>Respaldo y exportación</h2>
+<p class="muted">Guarda una copia de tus registros y fotografías en tu teléfono. El respaldo JSON incluye coordenadas y datos GPS.</p>
+<div class="row"><button class="secondary" id="exportCsv" type="button">Exportar CSV</button><button class="primary" id="exportBackup" type="button">Crear respaldo completo</button></div>
+<label for="restoreFile">Restaurar desde un respaldo JSON</label><input id="restoreFile" type="file" accept=".json,application/json">
+<p class="muted">La restauración agrega registros nuevos y omite los ID que ya existen. No elimina ni reemplaza tus registros actuales.</p>
+<div id="backupStatus" class="muted" aria-live="polite"></div>
+</div>
 <div class="notice">Los registros se guardan en este dispositivo. Aún no se sincronizan con otros usuarios ni realizan identificación automática por IA.</div>
 </section>
 <section id="new" class="panel">
@@ -92,7 +98,7 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 <div id="detailOverlay" class="overlay" hidden>
 <div class="detailCard"><button id="closeDetail" class="secondary">Cerrar ficha</button><div id="detailContent"></div></div>
 </div>
-<footer>Hongos Silvestres · Versión 1.2 · Fichas y catálogo orientativo</footer>
+<footer>Hongos Silvestres · Versión 1.3 · Respaldo y exportación de datos</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const DB='hongos_silvestres_v1';
@@ -161,6 +167,49 @@ $('save').onclick=async()=>{
  catch(e){alert('No se pudo guardar. Puede que el almacenamiento esté lleno.')}
 };
 async function shareRecord(id){const x=records.find(r=>r.id===id);if(!x)return;const msg=`Avistamiento de hongo: ${x.name||'Sin identificar'}\nFecha: ${x.date}\n${x.lat&&x.lon?`Ubicación: https://www.openstreetmap.org/?mlat=${x.lat}&mlon=${x.lon}#map=16/${x.lat}/${x.lon}`:'Sin ubicación GPS'}\n${x.description||''}`;if(navigator.share){try{await navigator.share({title:'Avistamiento de hongo',text:msg})}catch(e){}}else{try{await navigator.clipboard.writeText(msg);alert('Datos copiados para compartir.')}catch(e){alert(msg)}}}
+
+function downloadFile(filename,content,type){
+ const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function csvCell(value){const s=String(value??'');return '"'+s.replace(/"/g,'""')+'"'}
+$('exportCsv').onclick=async()=>{
+ try{
+  const data=await allRecords();
+  const columns=['id','name','date','description','lat','lon','accuracy','locationSource','privacy','created'];
+  const lines=[columns.join(';'),...data.map(r=>columns.map(k=>csvCell(r[k])).join(';'))];
+  downloadFile('hongos-silvestres-registros.csv','\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8');
+  $('backupStatus').textContent=`CSV exportado: ${data.length} registro(s). Las fotografías se incluyen en el respaldo JSON.`;
+ }catch(e){$('backupStatus').textContent='No se pudo exportar el CSV. Intenta nuevamente.'}
+};
+$('exportBackup').onclick=async()=>{
+ try{
+  const data=await allRecords();
+  const backup={app:'Hongos Silvestres',backupVersion:1,createdAt:new Date().toISOString(),database:DB,records:data};
+  downloadFile('hongos-silvestres-respaldo-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(backup),'application/json');
+  $('backupStatus').textContent=`Respaldo completo creado con ${data.length} registro(s), incluidas las fotografías disponibles.`;
+ }catch(e){$('backupStatus').textContent='No se pudo crear el respaldo. Comprueba el espacio disponible.'}
+};
+$('restoreFile').onchange=async e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ try{
+  const parsed=JSON.parse(await file.text());
+  if(!parsed||parsed.app!=='Hongos Silvestres'||!Array.isArray(parsed.records))throw new Error('Formato no válido');
+  const valid=parsed.records.filter(r=>r&&typeof r.id==='string'&&r.id.length>0);
+  if(!valid.length){$('backupStatus').textContent='El archivo no contiene registros válidos.';return}
+  if(!confirm(`Se revisarán ${valid.length} registro(s). Los existentes no se reemplazarán ni eliminarán. ¿Continuar?`))return;
+  const db=await openDB();
+  const result=await new Promise((resolve,reject)=>{
+   const tx=db.transaction('records','readwrite');const store=tx.objectStore('records');let added=0,skipped=0;
+   valid.forEach(r=>{const req=store.get(r.id);req.onsuccess=()=>{if(req.result){skipped++}else{store.put(r);added++}};req.onerror=()=>tx.abort()});
+   tx.oncomplete=()=>resolve({added,skipped});tx.onerror=()=>reject(tx.error||new Error('Error al restaurar'));tx.onabort=()=>reject(tx.error||new Error('Restauración cancelada'));
+  });
+  await refresh();$('backupStatus').textContent=`Restauración terminada: ${result.added} agregado(s), ${result.skipped} ya existente(s) omitido(s).`;
+ }catch(err){$('backupStatus').textContent='No se pudo restaurar. Verifica que sea un respaldo JSON de Hongos Silvestres.'}
+ finally{$('restoreFile').value=''}
+};
+
 function showTab(id){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='mapview')initMap();if(id==='new')setTimeout(initLocationMap,100);if(id==='catalog')renderCatalog()}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function initMap(){if(mapReady){setTimeout(()=>map.invalidateSize(),100);drawMarkers();return}if(!window.L){$('map').innerHTML='No se pudo cargar el mapa. Comprueba tu conexión.';return}map=L.map('map').setView([-33.45,-70.66],5);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);mapReady=true;drawMarkers()}
