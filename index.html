@@ -34,6 +34,9 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 .detailCard p{overflow-wrap:anywhere}
 .catalogItem{padding:12px 0;border-top:1px solid #edf0ec}
 .catalogItem h3{margin:0 0 4px}
+.fieldGroup{border-top:1px solid #edf0ec;margin-top:14px;padding-top:8px}
+.fieldGroup h3{font-size:15px;margin:0 0 6px}
+.actionButton{width:100%;margin-top:10px}
 .entry .detailButton{margin-top:5px}
 .filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .filters input,.filters select{min-width:0;font-size:14px;padding:10px}
@@ -76,7 +79,7 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 <p class="muted">La restauración agrega registros nuevos y omite los ID que ya existen. No elimina ni reemplaza tus registros actuales.</p>
 <div id="backupStatus" class="muted" aria-live="polite"></div>
 </div>
-<div class="notice">Los registros se guardan en este dispositivo. Aún no se sincronizan con otros usuarios ni realizan identificación automática por IA.</div>
+<div class="notice">Los registros se guardan en este dispositivo. La identificación asistida comparte la fotografía y los datos con la aplicación que elijas; no es una identificación automática ni confirma comestibilidad.</div>
 </section>
 <section id="new" class="panel">
 <div class="card">
@@ -84,7 +87,16 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 <label for="photo">Fotografía del hongo</label><input id="photo" type="file" accept="image/*" capture="environment">
 <div id="preview"></div>
 <label for="name">Nombre (si lo conoces)</label><input id="name" placeholder="Ej. Digüeñe, callampa...">
-<label for="description">Descripción y características</label><textarea id="description" placeholder="Color, tamaño, dónde crecía, árboles cercanos..."></textarea>
+<label for="description">Descripción general</label><textarea id="description" placeholder="Describe lo que observaste..."></textarea>
+<div class="fieldGroup"><h3>Características para apoyar la identificación</h3>
+<label for="habitat">Hábitat</label><select id="habitat"><option value="">No indicado</option><option>Bosque nativo</option><option>Plantación forestal</option><option>Pradera o campo</option><option>Borde de camino</option><option>Jardín o parque</option><option>Otro</option></select>
+<label for="substrate">¿Dónde crecía?</label><input id="substrate" placeholder="Suelo, tronco, madera muerta, hojarasca...">
+<label for="capColor">Color del sombrero o cuerpo</label><input id="capColor" placeholder="Ej. marrón, amarillo, anaranjado...">
+<label for="underside">Parte inferior</label><select id="underside"><option value="">No observada</option><option>Láminas</option><option>Poros o tubos</option><option>Pliegues o venas</option><option>Espinas</option><option>Lisa</option><option>No aplica / forma irregular</option></select>
+<label for="stem">Pie o tallo</label><input id="stem" placeholder="Color, forma, grosor, presencia o ausencia...">
+<label for="growth">Forma de crecimiento</label><select id="growth"><option value="">No indicada</option><option>Individual</option><option>En grupos</option><option>En racimos</option><option>En roseta</option><option>Sobre madera</option></select>
+<label for="notes">Observaciones adicionales</label><textarea id="notes" placeholder="Olor, tamaño aproximado, cambios de color, árboles cercanos y otros detalles..."></textarea>
+</div>
 <div class="row">
 <div><label for="date">Fecha</label><input id="date" type="date"></div>
 <div><label for="privacy">Visibilidad</label><select id="privacy"><option value="Privado">Privado</option><option value="Público">Público (solo etiqueta local)</option></select></div>
@@ -129,7 +141,7 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 <div id="detailOverlay" class="overlay" hidden>
 <div class="detailCard"><button id="closeDetail" class="secondary">Cerrar ficha</button><div id="detailContent"></div></div>
 </div>
-<footer>Hongos Silvestres · Versión 1.4 · Galería, filtros y estadísticas</footer>
+<footer>Hongos Silvestres · Versión 1.5 · Fichas ampliadas e identificación asistida</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const DB='hongos_silvestres_v1';
@@ -229,8 +241,8 @@ $('save').onclick=async()=>{
  if(!photoData){alert('Agrega una fotografía antes de guardar.');return}
  if((lat&&!lon)||(!lat&&lon)){alert('Completa ambas coordenadas o deja ambas vacías.');return}
  if(lat&&(!Number.isFinite(+lat)||Math.abs(+lat)>90||!Number.isFinite(+lon)||Math.abs(+lon)>180)){alert('Revisa las coordenadas.');return}
- const item={id:crypto.randomUUID(),name:$('name').value.trim(),description:$('description').value.trim(),date:$('date').value,privacy:$('privacy').value,lat,lon,accuracy:currentAccuracy,locationSource:currentAccuracy==null?'manual':'gps',photo:photoData,created:Date.now()};
- try{await putRecord(item);photoData='';currentAccuracy=null;$('photo').value='';$('preview').innerHTML='';$('name').value='';$('description').value='';$('lat').value='';$('lon').value='';$('gpsstatus').className='muted';$('gpsstatus').textContent='Registro guardado en este teléfono.';if(selectionMarker&&locationMapReady){locationMap.removeLayer(selectionMarker);selectionMarker=null}await refresh();showTab('home');alert('Avistamiento guardado.')}
+ const item={id:crypto.randomUUID(),name:$('name').value.trim(),description:$('description').value.trim(),habitat:$('habitat').value,substrate:$('substrate').value.trim(),capColor:$('capColor').value.trim(),underside:$('underside').value,stem:$('stem').value.trim(),growth:$('growth').value,notes:$('notes').value.trim(),date:$('date').value,privacy:$('privacy').value,lat,lon,accuracy:currentAccuracy,locationSource:currentAccuracy==null?'manual':'gps',photo:photoData,created:Date.now()};
+ try{await putRecord(item);photoData='';currentAccuracy=null;$('photo').value='';$('preview').innerHTML='';$('name').value='';$('description').value='';$('habitat').value='';$('substrate').value='';$('capColor').value='';$('underside').value='';$('stem').value='';$('growth').value='';$('notes').value='';$('lat').value='';$('lon').value='';$('gpsstatus').className='muted';$('gpsstatus').textContent='Registro guardado en este teléfono.';if(selectionMarker&&locationMapReady){locationMap.removeLayer(selectionMarker);selectionMarker=null}await refresh();showTab('home');alert('Avistamiento guardado.')}
  catch(e){alert('No se pudo guardar. Puede que el almacenamiento esté lleno.')}
 };
 async function shareRecord(id){const x=records.find(r=>r.id===id);if(!x)return;const msg=`Avistamiento de hongo: ${x.name||'Sin identificar'}\nFecha: ${x.date}\n${x.lat&&x.lon?`Ubicación: https://www.openstreetmap.org/?mlat=${x.lat}&mlon=${x.lon}#map=16/${x.lat}/${x.lon}`:'Sin ubicación GPS'}\n${x.description||''}`;if(navigator.share){try{await navigator.share({title:'Avistamiento de hongo',text:msg})}catch(e){}}else{try{await navigator.clipboard.writeText(msg);alert('Datos copiados para compartir.')}catch(e){alert(msg)}}}
@@ -244,7 +256,7 @@ function csvCell(value){const s=String(value??'');return '"'+s.replace(/"/g,'""'
 $('exportCsv').onclick=async()=>{
  try{
   const data=await allRecords();
-  const columns=['id','name','date','description','lat','lon','accuracy','locationSource','privacy','created'];
+  const columns=['id','name','date','description','habitat','substrate','capColor','underside','stem','growth','notes','lat','lon','accuracy','locationSource','privacy','created'];
   const lines=[columns.join(';'),...data.map(r=>columns.map(k=>csvCell(r[k])).join(';'))];
   downloadFile('hongos-silvestres-registros.csv','\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8');
   $('backupStatus').textContent=`CSV exportado: ${data.length} registro(s). Las fotografías se incluyen en el respaldo JSON.`;
@@ -301,9 +313,27 @@ function renderCatalog(){
 $('catalogSearch').addEventListener('input',renderCatalog);
 function showRecordDetail(id){
  const x=records.find(r=>r.id===id);if(!x)return;
- $('detailContent').innerHTML=`${x.photo?`<img src="${x.photo}" alt="Fotografía del registro">`:''}<h2>${esc(x.name||'Hongo sin identificar')}</h2><p><b>Fecha del hallazgo:</b> ${esc(x.date||'No indicada')}</p><p><b>Descripción:</b> ${esc(x.description||'Sin descripción')}</p><p><b>Coordenadas:</b> ${x.lat!==''&&x.lon!==''?`${esc(x.lat)}, ${esc(x.lon)}`:'No registradas'}</p><p><b>Precisión GPS:</b> ${x.accuracy!=null?'±'+Math.round(x.accuracy)+' m':'No disponible o ubicación manual'}</p><p><b>Fuente de ubicación:</b> ${x.locationSource==='gps'?'GPS':'Manual / coordenadas editadas'}</p><p><b>Visibilidad:</b> ${esc(x.privacy||'Privado')} (etiqueta local)</p><p><b>Guardado en dispositivo:</b> ${x.created?new Date(x.created).toLocaleString('es-CL'):'Fecha no disponible'}</p>`;
+ $('detailContent').innerHTML=`${x.photo?`<img src="${x.photo}" alt="Fotografía del registro">`:''}<h2>${esc(x.name||'Hongo sin identificar')}</h2><p><b>Fecha del hallazgo:</b> ${esc(x.date||'No indicada')}</p><p><b>Descripción general:</b> ${esc(x.description||'Sin descripción')}</p><div class="fieldGroup"><h3>Características observadas</h3><p><b>Hábitat:</b> ${esc(x.habitat||'No indicado')}</p><p><b>Sustrato:</b> ${esc(x.substrate||'No indicado')}</p><p><b>Color:</b> ${esc(x.capColor||'No indicado')}</p><p><b>Parte inferior:</b> ${esc(x.underside||'No observada')}</p><p><b>Pie o tallo:</b> ${esc(x.stem||'No indicado')}</p><p><b>Forma de crecimiento:</b> ${esc(x.growth||'No indicada')}</p><p><b>Observaciones:</b> ${esc(x.notes||'Sin observaciones adicionales')}</p></div><p><b>Coordenadas:</b> ${x.lat!==''&&x.lon!==''?`${esc(x.lat)}, ${esc(x.lon)}`:'No registradas'}</p><p><b>Precisión GPS:</b> ${x.accuracy!=null?'±'+Math.round(x.accuracy)+' m':'No disponible o ubicación manual'}</p><p><b>Fuente de ubicación:</b> ${x.locationSource==='gps'?'GPS':'Manual / coordenadas editadas'}</p><p><b>Visibilidad:</b> ${esc(x.privacy||'Privado')} (etiqueta local)</p><p><b>Guardado en dispositivo:</b> ${x.created?new Date(x.created).toLocaleString('es-CL'):'Fecha no disponible'}</p><button class="primary actionButton" id="identifyPhoto" type="button" ${x.photo?'':'disabled'}>Compartir fotografía para identificación asistida</button><p class="muted">Se abrirá el menú para compartir de Android. Puedes elegir ChatGPT u otra aplicación compatible. La respuesta será orientativa y no determina si es comestible.</p>`;
  $('detailOverlay').hidden=false;
+ const identify=$('identifyPhoto');if(identify)identify.onclick=()=>shareForIdentification(x.id);
 }
+
+async function shareForIdentification(id){
+ const x=records.find(r=>r.id===id);if(!x||!x.photo)return;
+ const prompt=`Analiza esta fotografía de un hongo silvestre como orientación educativa. No afirmes una especie con certeza si la imagen no permite distinguirla. Describe los rasgos visibles, propone como máximo tres posibilidades con nivel de confianza y explica qué detalles faltan para diferenciarlas. Considera estos datos de campo: nombre anotado: ${x.name||'sin identificar'}; fecha: ${x.date||'no indicada'}; hábitat: ${x.habitat||'no indicado'}; sustrato: ${x.substrate||'no indicado'}; color: ${x.capColor||'no indicado'}; parte inferior: ${x.underside||'no observada'}; pie/tallo: ${x.stem||'no indicado'}; crecimiento: ${x.growth||'no indicado'}; observaciones: ${x.notes||x.description||'ninguna'}. Indica qué fotografías adicionales serían útiles. No determines comestibilidad ni recomiendes consumirlo; advierte que una identificación por imagen no es suficiente para decidirlo.`;
+ try{
+  const response=await fetch(x.photo);const blob=await response.blob();const ext=(blob.type.split('/')[1]||'jpeg').replace('jpeg','jpg');const file=new File([blob],`hongo-${(x.name||'registro').toLowerCase().replace(/[^a-z0-9]+/g,'-')}.${ext}`,{type:blob.type||'image/jpeg'});
+  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({title:'Identificación orientativa de hongo',text:prompt,files:[file]});
+  }else if(navigator.share){
+   await navigator.share({title:'Identificación orientativa de hongo',text:prompt+' Adjunta manualmente la fotografía del registro antes de enviar.'});
+   alert('Se compartió el texto. Si la aplicación elegida no recibió la foto, adjúntala manualmente.');
+  }else if(navigator.clipboard){
+   await navigator.clipboard.writeText(prompt);alert('Se copió la consulta. Abre ChatGPT, pega el texto y adjunta la fotografía desde tu galería.');
+  }else{alert(prompt)}
+ }catch(err){if(err&&err.name!=='AbortError')alert('No se pudo compartir automáticamente. Puedes abrir ChatGPT y adjuntar la fotografía manualmente.');}
+}
+
 $('closeDetail').onclick=()=>{$('detailOverlay').hidden=true};
 $('detailOverlay').addEventListener('click',e=>{if(e.target===$('detailOverlay'))$('detailOverlay').hidden=true});
 
