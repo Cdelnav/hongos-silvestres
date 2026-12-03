@@ -1,6 +1,6 @@
 {
-  "name": "Hongos Silvestres",
-  "short_name": "Hongos",
+  "name": "SetApp",
+  "short_name": "SetApp",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f5f7f3",
