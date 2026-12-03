@@ -11,7 +11,7 @@
 :root{--green:#173d2b;--mint:#e8f1e8;--bg:#f5f7f3;--ink:#203027}
 *{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--ink)}
 header{background:var(--green);color:white;padding:20px 16px 16px}header h1{margin:0;font-size:22px}header p{margin:5px 0 0;color:#d8e9d7;font-size:13px}
-nav{display:flex;gap:8px;padding:10px;background:white;position:sticky;top:0;z-index:500;box-shadow:0 2px 8px #0001}
+nav{display:flex;gap:8px;padding:10px;background:white;position:sticky;top:0;z-index:500;box-shadow:0 2px 8px #0001;overflow-x:auto}.tab{flex:0 0 auto;white-space:nowrap}
 button,.tab{border:0;border-radius:12px;padding:11px 13px;font:inherit;cursor:pointer}
 .tab{background:#edf1ec;color:#264333;flex:1;font-size:14px}.tab.active,.primary{background:var(--green);color:white}
 main{max-width:760px;margin:auto;padding:14px}.panel{display:none}.panel.active{display:block}
@@ -35,6 +35,18 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 .catalogItem{padding:12px 0;border-top:1px solid #edf0ec}
 .catalogItem h3{margin:0 0 4px}
 .entry .detailButton{margin-top:5px}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.filters input,.filters select{min-width:0;font-size:14px;padding:10px}
+.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.galleryItem{border:0;background:#f5f7f3;border-radius:12px;padding:7px;text-align:left;color:var(--ink);min-width:0}
+.galleryItem img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:9px;display:block}
+.galleryItem strong,.galleryItem small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:5px}
+.statGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.statCard{background:#f5f7f3;border-radius:12px;padding:13px}
+.statNumber{font-size:25px;font-weight:750;color:var(--green)}
+.barRow{display:grid;grid-template-columns:90px 1fr 32px;gap:8px;align-items:center;margin:9px 0;font-size:13px}
+.barTrack{height:9px;background:#e4eae3;border-radius:9px;overflow:hidden}.barFill{height:100%;background:#477b58;border-radius:9px}
+@media(max-width:380px){.filters{grid-template-columns:1fr}.gallery{gap:7px}}
 </style>
 </head>
 <body>
@@ -44,11 +56,19 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 <button class="tab" data-tab="new">Registrar</button>
 <button class="tab" data-tab="mapview">Mapa</button>
 <button class="tab" data-tab="catalog">Catálogo</button>
+<button class="tab" data-tab="gallery">Galería</button>
+<button class="tab" data-tab="stats">Estadísticas</button>
 </nav>
 <main>
 <section id="home" class="panel active">
 <div class="card"><h2>Mis avistamientos</h2><div id="summary" class="muted">Todavía no tienes registros.</div></div>
-<div class="card"><h2>Últimos registros</h2><div id="entries"><div class="empty">Aún no has registrado hongos.<br>Usa «Registrar» para comenzar.</div></div></div>
+<div class="card"><h2>Mis registros</h2>
+<div class="filters">
+<input id="recordSearch" placeholder="Buscar nombre o descripción" aria-label="Buscar registros">
+<input id="recordDate" type="date" aria-label="Filtrar por fecha">
+<select id="recordLocation" aria-label="Filtrar por ubicación"><option value="all">Todas las ubicaciones</option><option value="gps">GPS</option><option value="manual">Manual</option><option value="located">Con coordenadas</option><option value="unlocated">Sin coordenadas</option></select>
+<button class="secondary" id="clearFilters" type="button">Limpiar filtros</button>
+</div><p id="filterCount" class="muted"></p><div id="entries"><div class="empty">Aún no has registrado hongos.<br>Usa «Registrar» para comenzar.</div></div></div>
 <div class="card"><h2>Respaldo y exportación</h2>
 <p class="muted">Guarda una copia de tus registros y fotografías en tu teléfono. El respaldo JSON incluye coordenadas y datos GPS.</p>
 <div class="row"><button class="secondary" id="exportCsv" type="button">Exportar CSV</button><button class="primary" id="exportBackup" type="button">Crear respaldo completo</button></div>
@@ -94,11 +114,22 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 </div>
 <div class="notice">⚠️ Nunca consumas un hongo por una coincidencia con este catálogo o por una identificación visual. La comestibilidad requiere evaluación experta del ejemplar.</div>
 </section>
+<section id="gallery" class="panel">
+<div class="card"><h2>Galería de fotografías</h2><p class="muted">Fotografías asociadas a tus registros guardados en este dispositivo. Toca una imagen para abrir su ficha.</p>
+<div class="filters"><input id="gallerySearch" placeholder="Buscar por nombre o descripción" aria-label="Buscar en galería"><select id="gallerySort" aria-label="Ordenar fotografías"><option value="newest">Más recientes</option><option value="oldest">Más antiguas</option><option value="name">Nombre A–Z</option></select></div>
+<div id="galleryItems" class="gallery"></div><div id="galleryEmpty" class="empty" hidden>No hay fotografías que coincidan con la búsqueda.</div></div>
+</section>
+<section id="stats" class="panel">
+<div class="card"><h2>Estadísticas de tus hallazgos</h2><p class="muted">Resumen calculado localmente a partir de tus registros.</p>
+<div id="statsSummary" class="statGrid"></div></div>
+<div class="card"><h2>Registros por mes</h2><div id="monthlyStats"></div></div>
+<div class="card"><h2>Ubicaciones</h2><div id="locationStats"></div></div>
+</section>
 </main>
 <div id="detailOverlay" class="overlay" hidden>
 <div class="detailCard"><button id="closeDetail" class="secondary">Cerrar ficha</button><div id="detailContent"></div></div>
 </div>
-<footer>Hongos Silvestres · Versión 1.3 · Respaldo y exportación de datos</footer>
+<footer>Hongos Silvestres · Versión 1.4 · Galería, filtros y estadísticas</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const DB='hongos_silvestres_v1';
@@ -108,17 +139,53 @@ function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(D
 async function allRecords(){const db=await openDB();return new Promise((res,rej)=>{const r=db.transaction('records').objectStore('records').getAll();r.onsuccess=()=>res(r.result.sort((a,b)=>b.created-a.created));r.onerror=()=>rej(r.error)})}
 async function putRecord(item){const db=await openDB();return new Promise((res,rej)=>{const r=db.transaction('records','readwrite').objectStore('records').put(item);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function filteredRecords(source=records,queryId='recordSearch',dateId='recordDate',locationId='recordLocation'){
+ const q=($(queryId)?.value||'').trim().toLocaleLowerCase('es');
+ const date=$(dateId)?.value||'';const loc=$(locationId)?.value||'all';
+ return source.filter(x=>{
+  const hay=(String(x.name||'')+' '+String(x.description||'')).toLocaleLowerCase('es');
+  const hasCoords=x.lat!==''&&x.lon!==''&&Number.isFinite(+x.lat)&&Number.isFinite(+x.lon);
+  const gps=x.locationSource==='gps'||(x.accuracy!=null&&x.locationSource!=='manual');
+  return (!q||hay.includes(q))&&(!date||x.date===date)&&
+   (loc==='all'||(loc==='gps'&&gps)||(loc==='manual'&&!gps)||(loc==='located'&&hasCoords)||(loc==='unlocated'&&!hasCoords));
+ });
+}
 async function refresh(){
  records=await allRecords();$('summary').textContent=`Tienes ${records.length} avistamiento(s) guardado(s) en este dispositivo.`;
- const box=$('entries');box.innerHTML='';
- if(!records.length){box.innerHTML='<div class="empty">Aún no has registrado hongos.</div>';return}
- records.forEach(x=>{const d=document.createElement('div');d.className='entry';
- d.innerHTML=`${x.photo?`<img src="${x.photo}" alt="Fotografía del hongo">`:'<div style="width:88px;height:88px;background:#e8f1e8;border-radius:10px;display:grid;place-items:center;font-size:30px">🍄</div>'}<div style="min-width:0"><h3>${esc(x.name||'Hongo sin identificar')}</h3><p>${esc(x.date)} · ${esc(x.privacy)}</p><p>${esc(x.description||'Sin descripción')}</p><p>${x.lat!==''&&x.lon!==''?`${esc(x.lat)}, ${esc(x.lon)}`:'Sin coordenadas'}${x.accuracy!=null?` · precisión GPS ±${Math.round(x.accuracy)} m`:''}</p><button class="secondary share" data-id="${x.id}">Compartir ubicación</button></div>`;
- const detailBtn=document.createElement('button');detailBtn.className='secondary detailButton';detailBtn.textContent='Ver ficha completa';detailBtn.onclick=()=>showRecordDetail(x.id);d.querySelector('div').appendChild(detailBtn);
- box.appendChild(d)});
- document.querySelectorAll('.share').forEach(b=>b.onclick=()=>shareRecord(b.dataset.id));
+ renderEntries();renderGallery();renderStats();
  if(mapReady)drawMarkers();
 }
+function renderEntries(){
+ const shown=filteredRecords();const box=$('entries');box.innerHTML='';
+ $('filterCount').textContent=`Mostrando ${shown.length} de ${records.length} registro(s).`;
+ if(!shown.length){box.innerHTML='<div class="empty">No hay registros que coincidan con los filtros.</div>';return}
+ shown.forEach(x=>{const d=document.createElement('div');d.className='entry';
+ d.innerHTML=`${x.photo?`<img src="${x.photo}" alt="Fotografía del hongo">`:'<div style="width:88px;height:88px;background:#e8f1e8;border-radius:10px;display:grid;place-items:center;font-size:30px">🍄</div>'}<div style="min-width:0"><h3>${esc(x.name||'Hongo sin identificar')}</h3><p>${esc(x.date)} · ${esc(x.privacy)}</p><p>${esc(x.description||'Sin descripción')}</p><p>${x.lat!==''&&x.lon!==''?`${esc(x.lat)}, ${esc(x.lon)}`:'Sin coordenadas'}${x.accuracy!=null?` · precisión GPS ±${Math.round(x.accuracy)} m`:''}</p><button class="secondary share" data-id="${esc(x.id)}">Compartir ubicación</button></div>`;
+ const detailBtn=document.createElement('button');detailBtn.className='secondary detailButton';detailBtn.textContent='Ver ficha completa';detailBtn.onclick=()=>showRecordDetail(x.id);d.querySelector('div').appendChild(detailBtn);
+ box.appendChild(d)});
+ box.querySelectorAll('.share').forEach(b=>b.onclick=()=>shareRecord(b.dataset.id));
+}
+function renderGallery(){
+ const q=($('gallerySearch')?.value||'').trim().toLocaleLowerCase('es');const sort=$('gallerySort')?.value||'newest';
+ let photos=records.filter(x=>x.photo&&(String(x.name||'')+' '+String(x.description||'')).toLocaleLowerCase('es').includes(q));
+ photos.sort((a,b)=>sort==='oldest'?(a.created||0)-(b.created||0):sort==='name'?String(a.name||'').localeCompare(String(b.name||''),'es'):(b.created||0)-(a.created||0));
+ const box=$('galleryItems');if(!box)return;box.innerHTML='';
+ photos.forEach(x=>{const b=document.createElement('button');b.className='galleryItem';b.type='button';b.innerHTML=`<img src="${x.photo}" alt="Fotografía de ${esc(x.name||'hongo sin identificar')}"><strong>${esc(x.name||'Hongo sin identificar')}</strong><small>${esc(x.date||'Sin fecha')}</small>`;b.onclick=()=>showRecordDetail(x.id);box.appendChild(b)});
+ $('galleryEmpty').hidden=photos.length>0;
+}
+function renderStats(){
+ const total=records.length,photos=records.filter(x=>!!x.photo).length;
+ const located=records.filter(x=>x.lat!==''&&x.lon!==''&&Number.isFinite(+x.lat)&&Number.isFinite(+x.lon)).length;
+ const gps=records.filter(x=>x.locationSource==='gps'||(x.accuracy!=null&&x.locationSource!=='manual')).length;
+ $('statsSummary').innerHTML=[['Registros',total],['Con fotografía',photos],['Con coordenadas',located],['Ubicaciones GPS',gps]].map(([label,n])=>`<div class="statCard"><div class="statNumber">${n}</div><div class="muted">${label}</div></div>`).join('');
+ const months={};records.forEach(x=>{if(!x.date)return;const key=x.date.slice(0,7);months[key]=(months[key]||0)+1});
+ const sorted=Object.entries(months).sort((a,b)=>a[0].localeCompare(b[0])).slice(-8);const max=Math.max(1,...sorted.map(x=>x[1]));
+ $('monthlyStats').innerHTML=sorted.length?sorted.map(([m,n])=>`<div class="barRow"><span>${esc(m)}</span><div class="barTrack"><div class="barFill" style="width:${n/max*100}%"></div></div><b>${n}</b></div>`).join(''):'<p class="muted">Todavía no hay fechas para mostrar.</p>';
+ $('locationStats').innerHTML=`<p>${located} de ${total} registro(s) tienen coordenadas.</p><p>${gps} registro(s) indican origen GPS. Los demás pueden ser manuales o registros antiguos sin metadatos de precisión.</p>`;
+}
+['recordSearch','recordDate','recordLocation'].forEach(id=>$(id).addEventListener('input',renderEntries));
+$('clearFilters').onclick=()=>{$('recordSearch').value='';$('recordDate').value='';$('recordLocation').value='all';renderEntries()};
+$('gallerySearch').addEventListener('input',renderGallery);$('gallerySort').addEventListener('change',renderGallery);
 $('date').value=new Date().toISOString().slice(0,10);
 $('photo').onchange=e=>{const f=e.target.files[0];if(!f)return;const reader=new FileReader();reader.onload=()=>{photoData=reader.result;$('preview').innerHTML=`<img src="${photoData}" style="max-width:100%;max-height:220px;border-radius:12px;margin-top:8px" alt="Vista previa">`};reader.readAsDataURL(f)};
 function setCoordinates(lat,lon,accuracy=null,source='manual'){
@@ -210,10 +277,10 @@ $('restoreFile').onchange=async e=>{
  finally{$('restoreFile').value=''}
 };
 
-function showTab(id){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='mapview')initMap();if(id==='new')setTimeout(initLocationMap,100);if(id==='catalog')renderCatalog()}
+function showTab(id){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='mapview')initMap();if(id==='new')setTimeout(initLocationMap,100);if(id==='catalog')renderCatalog();if(id==='gallery')renderGallery();if(id==='stats')renderStats()}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function initMap(){if(mapReady){setTimeout(()=>map.invalidateSize(),100);drawMarkers();return}if(!window.L){$('map').innerHTML='No se pudo cargar el mapa. Comprueba tu conexión.';return}map=L.map('map').setView([-33.45,-70.66],5);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);mapReady=true;drawMarkers()}
-function drawMarkers(){if(!mapReady)return;map.eachLayer(l=>{if(l instanceof L.Marker)map.removeLayer(l)});const valid=records.filter(x=>x.lat!==''&&x.lon!==''&&Number.isFinite(+x.lat)&&Number.isFinite(+x.lon));valid.forEach(x=>L.marker([+x.lat,+x.lon]).addTo(map).bindPopup(`<b>${esc(x.name||'Hongo sin identificar')}</b><br>${esc(x.date)}<br>${esc(x.privacy)}${x.accuracy!=null?`<br>Precisión GPS: ±${Math.round(x.accuracy)} m`:''}`));if(valid.length)map.fitBounds(valid.map(x=>[+x.lat,+x.lon]),{padding:[25,25],maxZoom:13})}
+function drawMarkers(){if(!mapReady)return;map.eachLayer(l=>{if(l instanceof L.Marker)map.removeLayer(l)});const valid=records.filter(x=>x.lat!==''&&x.lon!==''&&Number.isFinite(+x.lat)&&Number.isFinite(+x.lon));valid.forEach(x=>{const content=document.createElement('div');content.innerHTML=`<b>${esc(x.name||'Hongo sin identificar')}</b><br>${esc(x.date||'Sin fecha')}<br>${esc(x.privacy||'Privado')}${x.accuracy!=null?`<br>Precisión GPS: ±${Math.round(x.accuracy)} m`:''}`;const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent='Ver ficha completa';btn.style.marginTop='8px';btn.onclick=()=>showRecordDetail(x.id);content.appendChild(document.createElement('br'));content.appendChild(btn);L.marker([+x.lat,+x.lon]).addTo(map).bindPopup(content)});if(valid.length)map.fitBounds(valid.map(x=>[+x.lat,+x.lon]),{padding:[25,25],maxZoom:13})}
 
 const speciesCatalog=[
  {common:'Digüeñe',scientific:'Cyttaria espinosae',family:'Cyttariaceae',note:'Hongo asociado a árboles del género Nothofagus; el nombre común puede variar regionalmente.'},
