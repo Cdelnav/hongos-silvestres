@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="es">
 <head>
@@ -28,6 +29,13 @@ textarea{min-height:76px}.primary{width:100%;margin-top:13px;font-weight:650}
 .empty{text-align:center;color:#69766d;padding:25px 8px}
 footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 .gps-good{color:#216b3a}.gps-mid{color:#946200}.gps-poor{color:#a33}
+.overlay{position:fixed;inset:0;background:#0009;z-index:2000;overflow:auto;padding:18px}
+.detailCard{max-width:620px;margin:20px auto;background:white;border-radius:16px;padding:16px}
+.detailCard img{width:100%;max-height:340px;object-fit:contain;border-radius:12px}
+.detailCard p{overflow-wrap:anywhere}
+.catalogItem{padding:12px 0;border-top:1px solid #edf0ec}
+.catalogItem h3{margin:0 0 4px}
+.entry .detailButton{margin-top:5px}
 </style>
 </head>
 <body>
@@ -36,6 +44,7 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 <button class="tab active" data-tab="home">Inicio</button>
 <button class="tab" data-tab="new">Registrar</button>
 <button class="tab" data-tab="mapview">Mapa</button>
+<button class="tab" data-tab="catalog">Catálogo</button>
 </nav>
 <main>
 <section id="home" class="panel active">
@@ -70,8 +79,20 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 <section id="mapview" class="panel">
 <div class="card"><h2>Mapa de mis registros</h2><p class="muted">Los marcadores corresponden a los registros guardados en este teléfono.</p><div id="map"></div></div>
 </section>
+<section id="catalog" class="panel">
+<div class="card">
+<h2>Catálogo inicial</h2>
+<p class="muted">Referencias orientativas de nombres comunes y taxonomía. No constituye una identificación de ejemplares.</p>
+<input id="catalogSearch" placeholder="Buscar por nombre común o científico">
+<div id="catalogItems"></div>
+</div>
+<div class="notice">⚠️ Nunca consumas un hongo por una coincidencia con este catálogo o por una identificación visual. La comestibilidad requiere evaluación experta del ejemplar.</div>
+</section>
 </main>
-<footer>Hongos Silvestres · Versión 1.1 · Mejoras GPS y ubicación manual</footer>
+<div id="detailOverlay" class="overlay" hidden>
+<div class="detailCard"><button id="closeDetail" class="secondary">Cerrar ficha</button><div id="detailContent"></div></div>
+</div>
+<footer>Hongos Silvestres · Versión 1.2 · Fichas y catálogo orientativo</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const DB='hongos_silvestres_v1';
@@ -87,6 +108,7 @@ async function refresh(){
  if(!records.length){box.innerHTML='<div class="empty">Aún no has registrado hongos.</div>';return}
  records.forEach(x=>{const d=document.createElement('div');d.className='entry';
  d.innerHTML=`${x.photo?`<img src="${x.photo}" alt="Fotografía del hongo">`:'<div style="width:88px;height:88px;background:#e8f1e8;border-radius:10px;display:grid;place-items:center;font-size:30px">🍄</div>'}<div style="min-width:0"><h3>${esc(x.name||'Hongo sin identificar')}</h3><p>${esc(x.date)} · ${esc(x.privacy)}</p><p>${esc(x.description||'Sin descripción')}</p><p>${x.lat!==''&&x.lon!==''?`${esc(x.lat)}, ${esc(x.lon)}`:'Sin coordenadas'}${x.accuracy!=null?` · precisión GPS ±${Math.round(x.accuracy)} m`:''}</p><button class="secondary share" data-id="${x.id}">Compartir ubicación</button></div>`;
+ const detailBtn=document.createElement('button');detailBtn.className='secondary detailButton';detailBtn.textContent='Ver ficha completa';detailBtn.onclick=()=>showRecordDetail(x.id);d.querySelector('div').appendChild(detailBtn);
  box.appendChild(d)});
  document.querySelectorAll('.share').forEach(b=>b.onclick=()=>shareRecord(b.dataset.id));
  if(mapReady)drawMarkers();
@@ -139,10 +161,36 @@ $('save').onclick=async()=>{
  catch(e){alert('No se pudo guardar. Puede que el almacenamiento esté lleno.')}
 };
 async function shareRecord(id){const x=records.find(r=>r.id===id);if(!x)return;const msg=`Avistamiento de hongo: ${x.name||'Sin identificar'}\nFecha: ${x.date}\n${x.lat&&x.lon?`Ubicación: https://www.openstreetmap.org/?mlat=${x.lat}&mlon=${x.lon}#map=16/${x.lat}/${x.lon}`:'Sin ubicación GPS'}\n${x.description||''}`;if(navigator.share){try{await navigator.share({title:'Avistamiento de hongo',text:msg})}catch(e){}}else{try{await navigator.clipboard.writeText(msg);alert('Datos copiados para compartir.')}catch(e){alert(msg)}}}
-function showTab(id){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='mapview')initMap();if(id==='new')setTimeout(initLocationMap,100)}
+function showTab(id){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='mapview')initMap();if(id==='new')setTimeout(initLocationMap,100);if(id==='catalog')renderCatalog()}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function initMap(){if(mapReady){setTimeout(()=>map.invalidateSize(),100);drawMarkers();return}if(!window.L){$('map').innerHTML='No se pudo cargar el mapa. Comprueba tu conexión.';return}map=L.map('map').setView([-33.45,-70.66],5);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);mapReady=true;drawMarkers()}
 function drawMarkers(){if(!mapReady)return;map.eachLayer(l=>{if(l instanceof L.Marker)map.removeLayer(l)});const valid=records.filter(x=>x.lat!==''&&x.lon!==''&&Number.isFinite(+x.lat)&&Number.isFinite(+x.lon));valid.forEach(x=>L.marker([+x.lat,+x.lon]).addTo(map).bindPopup(`<b>${esc(x.name||'Hongo sin identificar')}</b><br>${esc(x.date)}<br>${esc(x.privacy)}${x.accuracy!=null?`<br>Precisión GPS: ±${Math.round(x.accuracy)} m`:''}`));if(valid.length)map.fitBounds(valid.map(x=>[+x.lat,+x.lon]),{padding:[25,25],maxZoom:13})}
+
+const speciesCatalog=[
+ {common:'Digüeñe',scientific:'Cyttaria espinosae',family:'Cyttariaceae',note:'Hongo asociado a árboles del género Nothofagus; el nombre común puede variar regionalmente.'},
+ {common:'Changle',scientific:'Ramaria flava (referencia)',family:'Gomphaceae',note:'Nombre común aplicado a especies de Ramaria; no permite determinar por sí solo la especie.'},
+ {common:'Gargal',scientific:'Grifola gargal',family:'Meripilaceae',note:'Hongo conocido en bosques del sur de Sudamérica; confirmar taxonomía y distribución con fuentes especializadas.'},
+ {common:'Loyo',scientific:'Butyriboletus loyo',family:'Boletaceae',note:'Boleto asociado a bosques nativos del centro-sur de Chile.'},
+ {common:'Morilla',scientific:'Morchella spp.',family:'Morchellaceae',note:'Morillas comprende varias especies; la identificación requiere observar múltiples rasgos.'}
+];
+function renderCatalog(){
+ const q=($('catalogSearch').value||'').trim().toLocaleLowerCase('es');
+ $('catalogItems').innerHTML='';
+ speciesCatalog.filter(x=>(x.common+' '+x.scientific+' '+x.family).toLocaleLowerCase('es').includes(q)).forEach(x=>{
+  const d=document.createElement('div');d.className='catalogItem';
+  d.innerHTML=`<h3>${esc(x.common)}</h3><p><i>${esc(x.scientific)}</i></p><p class="muted">Familia: ${esc(x.family)}</p><p>${esc(x.note)}</p>`;
+  $('catalogItems').appendChild(d);
+ });
+}
+$('catalogSearch').addEventListener('input',renderCatalog);
+function showRecordDetail(id){
+ const x=records.find(r=>r.id===id);if(!x)return;
+ $('detailContent').innerHTML=`${x.photo?`<img src="${x.photo}" alt="Fotografía del registro">`:''}<h2>${esc(x.name||'Hongo sin identificar')}</h2><p><b>Fecha del hallazgo:</b> ${esc(x.date||'No indicada')}</p><p><b>Descripción:</b> ${esc(x.description||'Sin descripción')}</p><p><b>Coordenadas:</b> ${x.lat!==''&&x.lon!==''?`${esc(x.lat)}, ${esc(x.lon)}`:'No registradas'}</p><p><b>Precisión GPS:</b> ${x.accuracy!=null?'±'+Math.round(x.accuracy)+' m':'No disponible o ubicación manual'}</p><p><b>Fuente de ubicación:</b> ${x.locationSource==='gps'?'GPS':'Manual / coordenadas editadas'}</p><p><b>Visibilidad:</b> ${esc(x.privacy||'Privado')} (etiqueta local)</p><p><b>Guardado en dispositivo:</b> ${x.created?new Date(x.created).toLocaleString('es-CL'):'Fecha no disponible'}</p>`;
+ $('detailOverlay').hidden=false;
+}
+$('closeDetail').onclick=()=>{$('detailOverlay').hidden=true};
+$('detailOverlay').addEventListener('click',e=>{if(e.target===$('detailOverlay'))$('detailOverlay').hidden=true});
+
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 refresh();
 </script>
