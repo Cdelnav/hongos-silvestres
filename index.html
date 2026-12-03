@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#173d2b">
-<title>Hongos Silvestres</title>
+<title>SetApp</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
@@ -53,7 +53,7 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 </style>
 </head>
 <body>
-<header><h1>🍄 Hongos Silvestres</h1><p>Registra, fotografía y localiza tus hallazgos</p></header>
+<header><h1>🍄 SetApp</h1><p>Registra, fotografía y localiza tus hallazgos</p></header>
 <nav>
 <button class="tab active" data-tab="home">Inicio</button>
 <button class="tab" data-tab="new">Registrar</button>
@@ -70,6 +70,7 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 <input id="recordSearch" placeholder="Buscar nombre o descripción" aria-label="Buscar registros">
 <input id="recordDate" type="date" aria-label="Filtrar por fecha">
 <select id="recordLocation" aria-label="Filtrar por ubicación"><option value="all">Todas las ubicaciones</option><option value="gps">GPS</option><option value="manual">Manual</option><option value="located">Con coordenadas</option><option value="unlocated">Sin coordenadas</option></select>
+<select id="recordSort" aria-label="Ordenar registros"><option value="newest">Más recientes</option><option value="oldest">Más antiguos</option><option value="name">Nombre A–Z</option><option value="location">Con ubicación primero</option></select>
 <button class="secondary" id="clearFilters" type="button">Limpiar filtros</button>
 </div><p id="filterCount" class="muted"></p><div id="entries"><div class="empty">Aún no has registrado hongos.<br>Usa «Registrar» para comenzar.</div></div></div>
 <div class="card"><h2>Respaldo y exportación</h2>
@@ -79,7 +80,7 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 <p class="muted">La restauración agrega registros nuevos y omite los ID que ya existen. No elimina ni reemplaza tus registros actuales.</p>
 <div id="backupStatus" class="muted" aria-live="polite"></div>
 </div>
-<div class="notice">Los registros se guardan en este dispositivo. La identificación asistida comparte la fotografía y los datos con la aplicación que elijas; no es una identificación automática ni confirma comestibilidad.</div>
+<div class="notice">Los registros se guardan en este dispositivo. La identificación asistida comparte la fotografía y los datos con la aplicación que elijas; no es una identificación automática ni confirma la especie o comestibilidad. No consumas hongos basándote en SetApp, una fotografía o una respuesta de IA.</div>
 </section>
 <section id="new" class="panel">
 <div class="card">
@@ -115,12 +116,14 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 <div class="notice">⚠️ La fotografía no permite confirmar si un hongo es comestible. No consumas hongos basándote en esta aplicación.</div>
 </section>
 <section id="mapview" class="panel">
-<div class="card"><h2>Mapa de mis registros</h2><p class="muted">Los marcadores corresponden a los registros guardados en este teléfono.</p><div id="map"></div></div>
+<div class="card"><h2>Mapa avanzado de mis registros</h2><p class="muted">Filtra tus hallazgos por nombre, fecha y tipo de ubicación. Toca un marcador para abrir su ficha.</p>
+<div class="filters"><input id="mapSearch" placeholder="Buscar nombre o característica" aria-label="Buscar en el mapa"><input id="mapDate" type="date" aria-label="Filtrar mapa por fecha"><select id="mapLocation" aria-label="Filtrar mapa por ubicación"><option value="all">Todas las ubicaciones</option><option value="gps">Solo GPS</option><option value="manual">Solo manuales</option></select><button class="secondary" id="mapClear" type="button">Limpiar filtros del mapa</button></div>
+<p id="mapFilterCount" class="muted" aria-live="polite"></p><div id="map"></div></div>
 </section>
 <section id="catalog" class="panel">
 <div class="card">
-<h2>Catálogo inicial</h2>
-<p class="muted">Referencias orientativas de nombres comunes y taxonomía. No constituye una identificación de ejemplares.</p>
+<h2>Fichas técnicas de referencia</h2>
+<p class="muted">Información educativa general sobre algunos hongos mencionados en Chile. Los nombres comunes pueden abarcar distintas especies y esta ficha no identifica tus fotografías.</p>
 <input id="catalogSearch" placeholder="Buscar por nombre común o científico">
 <div id="catalogItems"></div>
 </div>
@@ -141,7 +144,7 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 <div id="detailOverlay" class="overlay" hidden>
 <div class="detailCard"><button id="closeDetail" class="secondary">Cerrar ficha</button><div id="detailContent"></div></div>
 </div>
-<footer>Hongos Silvestres · Versión 1.5 · Fichas ampliadas e identificación asistida</footer>
+<footer>SetApp · Versión 1.6 · Registro, mapa avanzado y fichas técnicas</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const DB='hongos_silvestres_v1';
@@ -168,7 +171,9 @@ async function refresh(){
  if(mapReady)drawMarkers();
 }
 function renderEntries(){
- const shown=filteredRecords();const box=$('entries');box.innerHTML='';
+ const shown=filteredRecords();const sort=$('recordSort')?.value||'newest';
+ shown.sort((a,b)=>sort==='oldest'?(a.created||0)-(b.created||0):sort==='name'?String(a.name||'').localeCompare(String(b.name||''),'es'):sort==='location'?((b.lat!==''&&b.lon!=='')-(a.lat!==''&&a.lon!=='')):(b.created||0)-(a.created||0));
+ const box=$('entries');box.innerHTML='';
  $('filterCount').textContent=`Mostrando ${shown.length} de ${records.length} registro(s).`;
  if(!shown.length){box.innerHTML='<div class="empty">No hay registros que coincidan con los filtros.</div>';return}
  shown.forEach(x=>{const d=document.createElement('div');d.className='entry';
@@ -195,8 +200,8 @@ function renderStats(){
  $('monthlyStats').innerHTML=sorted.length?sorted.map(([m,n])=>`<div class="barRow"><span>${esc(m)}</span><div class="barTrack"><div class="barFill" style="width:${n/max*100}%"></div></div><b>${n}</b></div>`).join(''):'<p class="muted">Todavía no hay fechas para mostrar.</p>';
  $('locationStats').innerHTML=`<p>${located} de ${total} registro(s) tienen coordenadas.</p><p>${gps} registro(s) indican origen GPS. Los demás pueden ser manuales o registros antiguos sin metadatos de precisión.</p>`;
 }
-['recordSearch','recordDate','recordLocation'].forEach(id=>$(id).addEventListener('input',renderEntries));
-$('clearFilters').onclick=()=>{$('recordSearch').value='';$('recordDate').value='';$('recordLocation').value='all';renderEntries()};
+['recordSearch','recordDate','recordLocation','recordSort'].forEach(id=>$(id).addEventListener('input',renderEntries));
+$('clearFilters').onclick=()=>{$('recordSearch').value='';$('recordDate').value='';$('recordLocation').value='all';$('recordSort').value='newest';renderEntries()};
 $('gallerySearch').addEventListener('input',renderGallery);$('gallerySort').addEventListener('change',renderGallery);
 $('date').value=new Date().toISOString().slice(0,10);
 $('photo').onchange=e=>{const f=e.target.files[0];if(!f)return;const reader=new FileReader();reader.onload=()=>{photoData=reader.result;$('preview').innerHTML=`<img src="${photoData}" style="max-width:100%;max-height:220px;border-radius:12px;margin-top:8px" alt="Vista previa">`};reader.readAsDataURL(f)};
@@ -258,15 +263,15 @@ $('exportCsv').onclick=async()=>{
   const data=await allRecords();
   const columns=['id','name','date','description','habitat','substrate','capColor','underside','stem','growth','notes','lat','lon','accuracy','locationSource','privacy','created'];
   const lines=[columns.join(';'),...data.map(r=>columns.map(k=>csvCell(r[k])).join(';'))];
-  downloadFile('hongos-silvestres-registros.csv','\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8');
+  downloadFile('setapp-registros.csv','\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8');
   $('backupStatus').textContent=`CSV exportado: ${data.length} registro(s). Las fotografías se incluyen en el respaldo JSON.`;
  }catch(e){$('backupStatus').textContent='No se pudo exportar el CSV. Intenta nuevamente.'}
 };
 $('exportBackup').onclick=async()=>{
  try{
   const data=await allRecords();
-  const backup={app:'Hongos Silvestres',backupVersion:1,createdAt:new Date().toISOString(),database:DB,records:data};
-  downloadFile('hongos-silvestres-respaldo-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(backup),'application/json');
+  const backup={app:'SetApp',legacyApp:'Hongos Silvestres',backupVersion:1,createdAt:new Date().toISOString(),database:DB,records:data};
+  downloadFile('setapp-respaldo-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(backup),'application/json');
   $('backupStatus').textContent=`Respaldo completo creado con ${data.length} registro(s), incluidas las fotografías disponibles.`;
  }catch(e){$('backupStatus').textContent='No se pudo crear el respaldo. Comprueba el espacio disponible.'}
 };
@@ -274,7 +279,7 @@ $('restoreFile').onchange=async e=>{
  const file=e.target.files&&e.target.files[0];if(!file)return;
  try{
   const parsed=JSON.parse(await file.text());
-  if(!parsed||parsed.app!=='Hongos Silvestres'||!Array.isArray(parsed.records))throw new Error('Formato no válido');
+  if(!parsed||!['Hongos Silvestres','SetApp'].includes(parsed.app)||!Array.isArray(parsed.records))throw new Error('Formato no válido');
   const valid=parsed.records.filter(r=>r&&typeof r.id==='string'&&r.id.length>0);
   if(!valid.length){$('backupStatus').textContent='El archivo no contiene registros válidos.';return}
   if(!confirm(`Se revisarán ${valid.length} registro(s). Los existentes no se reemplazarán ni eliminarán. ¿Continuar?`))return;
@@ -285,28 +290,31 @@ $('restoreFile').onchange=async e=>{
    tx.oncomplete=()=>resolve({added,skipped});tx.onerror=()=>reject(tx.error||new Error('Error al restaurar'));tx.onabort=()=>reject(tx.error||new Error('Restauración cancelada'));
   });
   await refresh();$('backupStatus').textContent=`Restauración terminada: ${result.added} agregado(s), ${result.skipped} ya existente(s) omitido(s).`;
- }catch(err){$('backupStatus').textContent='No se pudo restaurar. Verifica que sea un respaldo JSON de Hongos Silvestres.'}
+ }catch(err){$('backupStatus').textContent='No se pudo restaurar. Verifica que sea un respaldo JSON de SetApp o de Hongos Silvestres.'}
  finally{$('restoreFile').value=''}
 };
 
 function showTab(id){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='mapview')initMap();if(id==='new')setTimeout(initLocationMap,100);if(id==='catalog')renderCatalog();if(id==='gallery')renderGallery();if(id==='stats')renderStats()}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function initMap(){if(mapReady){setTimeout(()=>map.invalidateSize(),100);drawMarkers();return}if(!window.L){$('map').innerHTML='No se pudo cargar el mapa. Comprueba tu conexión.';return}map=L.map('map').setView([-33.45,-70.66],5);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);mapReady=true;drawMarkers()}
-function drawMarkers(){if(!mapReady)return;map.eachLayer(l=>{if(l instanceof L.Marker)map.removeLayer(l)});const valid=records.filter(x=>x.lat!==''&&x.lon!==''&&Number.isFinite(+x.lat)&&Number.isFinite(+x.lon));valid.forEach(x=>{const content=document.createElement('div');content.innerHTML=`<b>${esc(x.name||'Hongo sin identificar')}</b><br>${esc(x.date||'Sin fecha')}<br>${esc(x.privacy||'Privado')}${x.accuracy!=null?`<br>Precisión GPS: ±${Math.round(x.accuracy)} m`:''}`;const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent='Ver ficha completa';btn.style.marginTop='8px';btn.onclick=()=>showRecordDetail(x.id);content.appendChild(document.createElement('br'));content.appendChild(btn);L.marker([+x.lat,+x.lon]).addTo(map).bindPopup(content)});if(valid.length)map.fitBounds(valid.map(x=>[+x.lat,+x.lon]),{padding:[25,25],maxZoom:13})}
+function mapFilteredRecords(){const q=($('mapSearch')?.value||'').trim().toLocaleLowerCase('es');const date=$('mapDate')?.value||'';const loc=$('mapLocation')?.value||'all';return records.filter(x=>{const has=x.lat!==''&&x.lon!==''&&Number.isFinite(+x.lat)&&Number.isFinite(+x.lon);const gps=x.locationSource==='gps'||(x.accuracy!=null&&x.locationSource!=='manual');const hay=[x.name,x.description,x.habitat,x.substrate,x.notes].join(' ').toLocaleLowerCase('es');return has&&(!q||hay.includes(q))&&(!date||x.date===date)&&(loc==='all'||(loc==='gps'&&gps)||(loc==='manual'&&!gps));})}
+function drawMarkers(){if(!mapReady)return;map.eachLayer(l=>{if(l instanceof L.Marker)map.removeLayer(l)});const valid=mapFilteredRecords();$('mapFilterCount').textContent=`Mostrando ${valid.length} marcador(es) de ${records.filter(x=>x.lat!==''&&x.lon!==''&&Number.isFinite(+x.lat)&&Number.isFinite(+x.lon)).length} registro(s) con coordenadas.`;valid.forEach(x=>{const content=document.createElement('div');content.innerHTML=`<b>${esc(x.name||'Hongo sin identificar')}</b><br>${esc(x.date||'Sin fecha')}<br>${esc(x.privacy||'Privado')}${x.accuracy!=null?`<br>Precisión GPS: ±${Math.round(x.accuracy)} m`:''}`;const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent='Ver ficha completa';btn.style.marginTop='8px';btn.onclick=()=>showRecordDetail(x.id);content.appendChild(document.createElement('br'));content.appendChild(btn);L.marker([+x.lat,+x.lon]).addTo(map).bindPopup(content)});if(valid.length)map.fitBounds(valid.map(x=>[+x.lat,+x.lon]),{padding:[25,25],maxZoom:13})}
+['mapSearch','mapDate','mapLocation'].forEach(id=>$(id).addEventListener('input',()=>{if(mapReady)drawMarkers()}));
+$('mapClear').onclick=()=>{$('mapSearch').value='';$('mapDate').value='';$('mapLocation').value='all';if(mapReady)drawMarkers()};
 
 const speciesCatalog=[
- {common:'Digüeñe',scientific:'Cyttaria espinosae',family:'Cyttariaceae',note:'Hongo asociado a árboles del género Nothofagus; el nombre común puede variar regionalmente.'},
- {common:'Changle',scientific:'Ramaria flava (referencia)',family:'Gomphaceae',note:'Nombre común aplicado a especies de Ramaria; no permite determinar por sí solo la especie.'},
- {common:'Gargal',scientific:'Grifola gargal',family:'Meripilaceae',note:'Hongo conocido en bosques del sur de Sudamérica; confirmar taxonomía y distribución con fuentes especializadas.'},
- {common:'Loyo',scientific:'Butyriboletus loyo',family:'Boletaceae',note:'Boleto asociado a bosques nativos del centro-sur de Chile.'},
- {common:'Morilla',scientific:'Morchella spp.',family:'Morchellaceae',note:'Morillas comprende varias especies; la identificación requiere observar múltiples rasgos.'}
+ {common:'Digüeñe',scientific:'Cyttaria espinosae',family:'Cyttariaceae',habitat:'Asociado a árboles del género Nothofagus (coigües y otros robles australes).',season:'La presencia depende de la zona, el hospedador y las condiciones de cada temporada.',note:'Hongo parásito que forma cuerpos fructíferos redondeados. El nombre común puede variar regionalmente.'},
+ {common:'Changle',scientific:'Ramaria spp.',family:'Gomphaceae',habitat:'Frecuentemente citado en ambientes de bosque; verificar el sustrato y la especie local.',season:'La fructificación suele ser estacional y varía con las lluvias y la localidad.',note:'“Changle” puede referirse a más de una especie de Ramaria. El nombre común no basta para identificarla.'},
+ {common:'Gargal',scientific:'Grifola gargal',family:'Meripilaceae',habitat:'Asociado a madera y árboles de bosques templados del sur de Sudamérica.',season:'La aparición depende de humedad, temperatura y disponibilidad de sustrato.',note:'Hongo de crecimiento agrupado. La identificación requiere observar forma, superficie, unión al sustrato y otros rasgos.'},
+ {common:'Loyo',scientific:'Butyriboletus loyo',family:'Boletaceae',habitat:'Relacionado con bosques nativos del centro-sur de Chile.',season:'La fructificación es estacional y puede variar entre años y localidades.',note:'Boleto con superficie inferior porosa. No usar el nombre común ni una fotografía como confirmación de especie.'},
+ {common:'Morillas',scientific:'Morchella spp.',family:'Morchellaceae',habitat:'Pueden encontrarse en distintos ambientes; la ecología cambia entre especies.',season:'Aparición estacional, frecuentemente asociada a condiciones favorables de humedad y temperatura.',note:'El grupo Morchella incluye varias especies. Existen hongos de aspecto similar y la identificación debe ser experta.'}
 ];
 function renderCatalog(){
  const q=($('catalogSearch').value||'').trim().toLocaleLowerCase('es');
  $('catalogItems').innerHTML='';
  speciesCatalog.filter(x=>(x.common+' '+x.scientific+' '+x.family).toLocaleLowerCase('es').includes(q)).forEach(x=>{
   const d=document.createElement('div');d.className='catalogItem';
-  d.innerHTML=`<h3>${esc(x.common)}</h3><p><i>${esc(x.scientific)}</i></p><p class="muted">Familia: ${esc(x.family)}</p><p>${esc(x.note)}</p>`;
+  d.innerHTML=`<h3>${esc(x.common)}</h3><p><i>${esc(x.scientific)}</i></p><p class="muted">Familia: ${esc(x.family)}</p><p><b>Hábitat orientativo:</b> ${esc(x.habitat)}</p><p><b>Temporada:</b> ${esc(x.season)}</p><p>${esc(x.note)}</p><p class="muted">Referencia educativa; distribución y época exacta deben confirmarse en fuentes micológicas locales.</p>`;
   $('catalogItems').appendChild(d);
  });
 }
@@ -320,7 +328,7 @@ function showRecordDetail(id){
 
 async function shareForIdentification(id){
  const x=records.find(r=>r.id===id);if(!x||!x.photo)return;
- const prompt=`Analiza esta fotografía de un hongo silvestre como orientación educativa. No afirmes una especie con certeza si la imagen no permite distinguirla. Describe los rasgos visibles, propone como máximo tres posibilidades con nivel de confianza y explica qué detalles faltan para diferenciarlas. Considera estos datos de campo: nombre anotado: ${x.name||'sin identificar'}; fecha: ${x.date||'no indicada'}; hábitat: ${x.habitat||'no indicado'}; sustrato: ${x.substrate||'no indicado'}; color: ${x.capColor||'no indicado'}; parte inferior: ${x.underside||'no observada'}; pie/tallo: ${x.stem||'no indicado'}; crecimiento: ${x.growth||'no indicado'}; observaciones: ${x.notes||x.description||'ninguna'}. Indica qué fotografías adicionales serían útiles. No determines comestibilidad ni recomiendes consumirlo; advierte que una identificación por imagen no es suficiente para decidirlo.`;
+ const prompt=`Analiza esta fotografía de un hongo silvestre como orientación educativa. Primero describe únicamente los rasgos que realmente se ven y señala los límites de la imagen. No afirmes una especie con certeza. Si hay evidencia suficiente, propone como máximo tres grupos o especies posibles, explica el nivel de confianza y compara los rasgos que permitirían diferenciarlos. Distingue claramente observaciones de hipótesis. Considera estos datos de campo: nombre anotado: ${x.name||'sin identificar'}; fecha: ${x.date||'no indicada'}; hábitat: ${x.habitat||'no indicado'}; sustrato: ${x.substrate||'no indicado'}; color: ${x.capColor||'no indicado'}; parte inferior: ${x.underside||'no observada'}; pie/tallo: ${x.stem||'no indicado'}; crecimiento: ${x.growth||'no indicado'}; observaciones: ${x.notes||x.description||'ninguna'}. Indica qué fotografías adicionales serían útiles (sombrero desde arriba, parte inferior, pie completo y unión con el sustrato), sin manipular ni probar el ejemplar. No determines comestibilidad ni recomiendes consumirlo; advierte que una identificación por imagen no es suficiente para decidirlo y que debe validarlo una persona experta local.`;
  try{
   const response=await fetch(x.photo);const blob=await response.blob();const ext=(blob.type.split('/')[1]||'jpeg').replace('jpeg','jpg');const file=new File([blob],`hongo-${(x.name||'registro').toLowerCase().replace(/[^a-z0-9]+/g,'-')}.${ext}`,{type:blob.type||'image/jpeg'});
   if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
