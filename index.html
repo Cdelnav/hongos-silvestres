@@ -25,6 +25,15 @@ textarea{min-height:76px}.primary{width:100%;margin-top:13px;font-weight:650}
 #locationMap{height:290px;margin-top:10px}
 .entry{display:flex;gap:12px;border-top:1px solid #edf0ec;padding:12px 0}.entry img{width:88px;height:88px;object-fit:cover;border-radius:10px}.entry h3{margin:0 0 4px;font-size:16px}.entry p{margin:3px 0;font-size:13px;color:#657168}
 .notice{background:#fff5dc;padding:11px;border-radius:10px;font-size:13px;line-height:1.4}
+.danger-notice{background:#fff0f0;border:3px solid #b42318;border-left-width:9px;border-radius:14px;padding:15px;margin:14px 0;color:#681b16;box-shadow:0 3px 12px #8b1e1e20}
+.danger-notice .danger-title{display:flex;align-items:center;gap:9px;font-size:19px;font-weight:850;line-height:1.2;color:#a31515;margin:0 0 9px}
+.danger-notice .danger-title .danger-icon{font-size:27px}
+.danger-notice p{font-size:15px;line-height:1.5;margin:7px 0}
+.danger-notice ul{margin:8px 0 4px;padding-left:22px}
+.danger-notice li{font-size:14px;line-height:1.45;margin:5px 0}
+.danger-notice strong{font-weight:850}
+.danger-notice.compact{margin:12px 0;padding:12px}
+
 .empty{text-align:center;color:#69766d;padding:25px 8px}
 footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 .gps-good{color:#216b3a}.gps-mid{color:#946200}.gps-poor{color:#a33}
@@ -80,7 +89,7 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 <p class="muted">La restauración agrega registros nuevos y omite los ID que ya existen. No elimina ni reemplaza tus registros actuales.</p>
 <div id="backupStatus" class="muted" aria-live="polite"></div>
 </div>
-<div class="notice">Los registros se guardan en este dispositivo. La identificación asistida comparte la fotografía y los datos con la aplicación que elijas; no es una identificación automática ni confirma la especie o comestibilidad. No consumas hongos basándote en SetApp, una fotografía o una respuesta de IA.</div>
+<div class="danger-notice" role="alert" aria-live="polite"><div class="danger-title"><span class="danger-icon">⚠️</span> ¡PELIGRO! NO CONSUMIR HONGOS POR ESTA APLICACIÓN</div><p><strong>La identificación mediante fotografías o inteligencia artificial NO garantiza que un hongo sea comestible.</strong> Una especie tóxica puede parecerse a otra comestible.</p><ul><li>No consumas hongos basándote en SetApp, una fotografía o una respuesta de IA.</li><li>No pruebes ni ingieras un ejemplar para identificarlo.</li><li>Consulta a una persona especialista en micología local.</li></ul><p><strong>SetApp es una herramienta de registro y educación; no determina la seguridad alimentaria.</strong></p></div><div class="notice">Los registros se guardan en este dispositivo. La identificación asistida comparte la fotografía y los datos con la aplicación que elijas; la respuesta es solo orientativa.</div>
 </section>
 <section id="new" class="panel">
 <div class="card">
@@ -113,7 +122,7 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 <div id="locationMap"></div>
 <button class="primary" id="save">Guardar avistamiento</button>
 </div>
-<div class="notice">⚠️ La fotografía no permite confirmar si un hongo es comestible. No consumas hongos basándote en esta aplicación.</div>
+<div class="danger-notice" role="alert"><div class="danger-title"><span class="danger-icon">⚠️</span> ¡PELIGRO! NO CONSUMIR</div><p><strong>Una fotografía no permite confirmar que un hongo sea comestible.</strong> No consumas ni pruebes hongos basándote en esta aplicación o en una identificación por IA. La evaluación debe realizarla una persona especialista.</p></div>
 </section>
 <section id="mapview" class="panel">
 <div class="card"><h2>Mapa avanzado de mis registros</h2><p class="muted">Filtra tus hallazgos por nombre, fecha y tipo de ubicación. Toca un marcador para abrir su ficha.</p>
@@ -127,7 +136,7 @@ footer{text-align:center;color:#778078;font-size:12px;padding:20px}
 <input id="catalogSearch" placeholder="Buscar por nombre común o científico">
 <div id="catalogItems"></div>
 </div>
-<div class="notice">⚠️ Nunca consumas un hongo por una coincidencia con este catálogo o por una identificación visual. La comestibilidad requiere evaluación experta del ejemplar.</div>
+<div class="danger-notice" role="alert"><div class="danger-title"><span class="danger-icon">⚠️</span> ¡ADVERTENCIA! NO CONSUMIR</div><p><strong>Coincidir con una ficha del catálogo NO confirma la especie ni su comestibilidad.</strong> Los nombres comunes pueden referirse a distintas especies y algunas tóxicas pueden parecerse a otras comestibles.</p><p>No consumas hongos por una coincidencia visual o por la información de este catálogo. Consulta a una persona especialista local.</p></div>
 </section>
 <section id="gallery" class="panel">
 <div class="card"><h2>Galería de fotografías</h2><p class="muted">Fotografías asociadas a tus registros guardados en este dispositivo. Toca una imagen para abrir su ficha.</p>
@@ -321,9 +330,9 @@ function renderCatalog(){
 $('catalogSearch').addEventListener('input',renderCatalog);
 function showRecordDetail(id){
  const x=records.find(r=>r.id===id);if(!x)return;
- $('detailContent').innerHTML=`${x.photo?`<img src="${x.photo}" alt="Fotografía del registro">`:''}<h2>${esc(x.name||'Hongo sin identificar')}</h2><p><b>Fecha del hallazgo:</b> ${esc(x.date||'No indicada')}</p><p><b>Descripción general:</b> ${esc(x.description||'Sin descripción')}</p><div class="fieldGroup"><h3>Características observadas</h3><p><b>Hábitat:</b> ${esc(x.habitat||'No indicado')}</p><p><b>Sustrato:</b> ${esc(x.substrate||'No indicado')}</p><p><b>Color:</b> ${esc(x.capColor||'No indicado')}</p><p><b>Parte inferior:</b> ${esc(x.underside||'No observada')}</p><p><b>Pie o tallo:</b> ${esc(x.stem||'No indicado')}</p><p><b>Forma de crecimiento:</b> ${esc(x.growth||'No indicada')}</p><p><b>Observaciones:</b> ${esc(x.notes||'Sin observaciones adicionales')}</p></div><p><b>Coordenadas:</b> ${x.lat!==''&&x.lon!==''?`${esc(x.lat)}, ${esc(x.lon)}`:'No registradas'}</p><p><b>Precisión GPS:</b> ${x.accuracy!=null?'±'+Math.round(x.accuracy)+' m':'No disponible o ubicación manual'}</p><p><b>Fuente de ubicación:</b> ${x.locationSource==='gps'?'GPS':'Manual / coordenadas editadas'}</p><p><b>Visibilidad:</b> ${esc(x.privacy||'Privado')} (etiqueta local)</p><p><b>Guardado en dispositivo:</b> ${x.created?new Date(x.created).toLocaleString('es-CL'):'Fecha no disponible'}</p><button class="primary actionButton" id="identifyPhoto" type="button" ${x.photo?'':'disabled'}>Compartir fotografía para identificación asistida</button><p class="muted">Se abrirá el menú para compartir de Android. Puedes elegir ChatGPT u otra aplicación compatible. La respuesta será orientativa y no determina si es comestible.</p>`;
+ $('detailContent').innerHTML=`${x.photo?`<img src="${x.photo}" alt="Fotografía del registro">`:''}<h2>${esc(x.name||'Hongo sin identificar')}</h2><p><b>Fecha del hallazgo:</b> ${esc(x.date||'No indicada')}</p><p><b>Descripción general:</b> ${esc(x.description||'Sin descripción')}</p><div class="fieldGroup"><h3>Características observadas</h3><p><b>Hábitat:</b> ${esc(x.habitat||'No indicado')}</p><p><b>Sustrato:</b> ${esc(x.substrate||'No indicado')}</p><p><b>Color:</b> ${esc(x.capColor||'No indicado')}</p><p><b>Parte inferior:</b> ${esc(x.underside||'No observada')}</p><p><b>Pie o tallo:</b> ${esc(x.stem||'No indicado')}</p><p><b>Forma de crecimiento:</b> ${esc(x.growth||'No indicada')}</p><p><b>Observaciones:</b> ${esc(x.notes||'Sin observaciones adicionales')}</p></div><p><b>Coordenadas:</b> ${x.lat!==''&&x.lon!==''?`${esc(x.lat)}, ${esc(x.lon)}`:'No registradas'}</p><p><b>Precisión GPS:</b> ${x.accuracy!=null?'±'+Math.round(x.accuracy)+' m':'No disponible o ubicación manual'}</p><p><b>Fuente de ubicación:</b> ${x.locationSource==='gps'?'GPS':'Manual / coordenadas editadas'}</p><p><b>Visibilidad:</b> ${esc(x.privacy||'Privado')} (etiqueta local)</p><p><b>Guardado en dispositivo:</b> ${x.created?new Date(x.created).toLocaleString('es-CL'):'Fecha no disponible'}</p><div class="danger-notice compact" role="alert"><div class="danger-title"><span class="danger-icon">⚠️</span> ¡PELIGRO! NO CONSUMIR</div><p><strong>La identificación por imagen o IA puede equivocarse y NO confirma comestibilidad.</strong> No consumas este ejemplar basándote en el resultado. Solicita evaluación de una persona especialista local.</p></div><button class="primary actionButton" id="identifyPhoto" type="button" ${x.photo?'':'disabled'}>Compartir fotografía para identificación asistida</button><p class="muted">Se abrirá el menú para compartir de Android. La respuesta será orientativa; no determina la especie con certeza ni si es comestible.</p>`;
  $('detailOverlay').hidden=false;
- const identify=$('identifyPhoto');if(identify)identify.onclick=()=>shareForIdentification(x.id);
+ const identify=$('identifyPhoto');if(identify)identify.onclick=()=>{if(confirm('ADVERTENCIA: La identificación por fotografía o IA puede ser incorrecta y NO confirma que el hongo sea comestible. No consumas el ejemplar basándote en el resultado. ¿Deseas continuar solo con fines educativos?'))shareForIdentification(x.id)};
 }
 
 async function shareForIdentification(id){
